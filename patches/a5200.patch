@@ -1,0 +1,51 @@
+diff --git a/emu/statesav.c b/emu/statesav.c
+--- a/emu/statesav.c
++++ b/emu/statesav.c
+@@ -25,7 +25,11 @@
+ #include <string.h>
+ #include <stdlib.h>
+ #include <libretro.h>
++#define memstream_open a5200_memstream_open_declaration
+ #include <streams/memory_stream.h>
++#undef memstream_open
++
++extern memstream_t *memstream_open(uint8_t *data, uint64_t size, unsigned writing);
+ #include "config.h"
+ #include "atari.h"
+ #include "util.h"
+@@ -284,3 +288,2 @@ int SaveAtariState(uint8_t *data, size_t size, UBYTE SaveVerbose)
+       memstream_close(state_stream);
+-      memstream_set_buffer(NULL, 0);
+       state_stream = NULL;
+@@ -293,4 +296,3 @@ int SaveAtariState(uint8_t *data, size_t size, UBYTE SaveVerbose)
+    /* Open memory stream */
+-   memstream_set_buffer(data, size);
+-   state_stream = memstream_open(1);
++   state_stream = memstream_open(data, size, 1);
+    if (!state_stream)
+@@ -316,3 +318,2 @@ int SaveAtariState(uint8_t *data, size_t size, UBYTE SaveVerbose)
+    memstream_close(state_stream);
+-	memstream_set_buffer(NULL, 0);
+    state_stream = NULL;
+@@ -327,3 +328,2 @@ error:
+       memstream_close(state_stream);
+-   memstream_set_buffer(NULL, 0);
+    state_stream       = NULL;
+@@ -343,3 +343,2 @@ int ReadAtariState(const uint8_t *data, size_t size)
+       memstream_close(state_stream);
+-      memstream_set_buffer(NULL, 0);
+       state_stream = NULL;
+@@ -349,4 +348,3 @@ int ReadAtariState(const uint8_t *data, size_t size)
+    /* Open memory stream */
+-   memstream_set_buffer((uint8_t*)data, size);
+-   state_stream = memstream_open(0);
++   state_stream = memstream_open((uint8_t*)data, size, 0);
+    if (!state_stream)
+@@ -382,3 +380,2 @@ int ReadAtariState(const uint8_t *data, size_t size)
+    memstream_close(state_stream);
+-	memstream_set_buffer(NULL, 0);
+    state_stream = NULL;
+@@ -393,3 +390,2 @@ error:
+       memstream_close(state_stream);
+-   memstream_set_buffer(NULL, 0);
+    state_stream       = NULL;

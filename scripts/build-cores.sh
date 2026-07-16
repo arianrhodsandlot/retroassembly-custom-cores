@@ -37,6 +37,7 @@ function activate_emscripten() {
 # Return the patches required for a given core (space-separated patch basenames)
 function core_patches() {
   case "$1" in
+    a5200) echo "a5200" ;;
     mupen64plus_next) echo "mupen64plus retroarch" ;;
   esac
 }
@@ -44,6 +45,7 @@ function core_patches() {
 # Return the target directory for a given patch basename
 function patch_target() {
   case "$1" in
+    a5200)      echo "$cores_dir/a5200" ;;
     mupen64plus) echo "$cores_dir/mupen64plus_next" ;;
     retroarch)   echo "$retroarch_dir" ;;
   esac
