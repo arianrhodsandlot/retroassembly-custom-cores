@@ -265,3 +265,91 @@ index 0000000..c154e6d
 +
 +   emscripten_fiber_swap(old_fiber, co_active_);
 +}
+diff --git a/GLideN64/src/Graphics/OpenGLContext/opengl_BufferedDrawer.cpp b/GLideN64/src/Graphics/OpenGLContext/opengl_BufferedDrawer.cpp
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_BufferedDrawer.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_BufferedDrawer.cpp
+@@ -91,9 +91,13 @@ void BufferedDrawer::_updateBuffer(Buffer & _buffer, u32 _count, u32 _dataSize,
+ 		memcpy(&_buffer.data[_buffer.offset], _data, _dataSize);
+ 	} else {
+ 		m_bindBuffer->bind(Parameter(_buffer.type), ObjectHandle(_buffer.handle));
++#ifdef EMSCRIPTEN
++		glBufferSubData(_buffer.type, _buffer.offset, _dataSize, _data);
++#else
+ 		void* buffer_pointer = glMapBufferRange(_buffer.type, _buffer.offset, _dataSize, GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT);
+ 		memcpy(buffer_pointer, _data, _dataSize);
+ 		glUnmapBuffer(_buffer.type);
++#endif
+ 	}
+ 
+ 	_buffer.offset += _dataSize;
+diff --git a/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp b/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_GLInfo.cpp
+@@ -136,5 +136,8 @@ void GLInfo::init()
+ 	bufferStorage = (!isGLESX && (numericVersion >= 44)) || Utils::isExtensionSupported(*this, "GL_ARB_buffer_storage") ||
+ 			Utils::isExtensionSupported(*this, "GL_EXT_buffer_storage");
++#ifdef EMSCRIPTEN
++	bufferStorage = false;
++#endif
+ 
+ 	texStorage = (isGLESX && (numericVersion >= 30)) || (!isGLESX && numericVersion >= 42) ||
+ 			Utils::isExtensionSupported(*this, "GL_ARB_texture_storage");
+diff --git a/GLideN64/src/Graphics/OpenGLContext/opengl_BufferManipulationObjectFactory.cpp b/GLideN64/src/Graphics/OpenGLContext/opengl_BufferManipulationObjectFactory.cpp
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_BufferManipulationObjectFactory.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_BufferManipulationObjectFactory.cpp
+@@ -438,7 +438,10 @@ BlitFramebuffers * BufferManipulationObjectFactory::getBlitFramebuffers() const
+ 
+ CreatePixelReadBuffer * BufferManipulationObjectFactory::createPixelReadBuffer() const
+ {
++#ifdef EMSCRIPTEN
++	return nullptr;
++#endif
+ 	if (m_glInfo.isGLES2)
+ 		return nullptr;
+ 
+ 	return new CreatePixelReadBufferT<PBOReadBuffer>(m_cachedFunctions.getCachedBindBuffer());
+diff --git a/GLideN64/src/Graphics/OpenGLContext/opengl_ContextImpl.cpp b/GLideN64/src/Graphics/OpenGLContext/opengl_ContextImpl.cpp
+--- a/GLideN64/src/Graphics/OpenGLContext/opengl_ContextImpl.cpp
++++ b/GLideN64/src/Graphics/OpenGLContext/opengl_ContextImpl.cpp
+@@ -379,6 +379,9 @@ graphics::PixelReadBuffer * ContextImpl::createPixelReadBuffer(size_t _sizeInByt
+ 
+ graphics::ColorBufferReader * ContextImpl::createColorBufferReader(CachedTexture * _pTexture)
+ {
++#ifdef EMSCRIPTEN
++	return new ColorBufferReaderWithReadPixels(_pTexture);
++#else
+ #if defined(EGL) && defined(OS_ANDROID)
+ 	if (m_glInfo.eglImage)
+ 		return new ColorBufferReaderWithEGLImage(_pTexture, m_cachedFunctions->getCachedBindTexture());
+@@ -392,5 +395,6 @@ graphics::ColorBufferReader * ContextImpl::createColorBufferReader(CachedTexture
+ 
+ 	return new ColorBufferReaderWithReadPixels(_pTexture);
++#endif
+ }
+ 
+ /*---------------Shaders-------------*/
+diff --git a/libretro/libretro_core_options.h b/libretro/libretro_core_options.h
+--- a/libretro/libretro_core_options.h
++++ b/libretro/libretro_core_options.h
+@@ -350,17 +350,17 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+         {
+             {"Off", NULL},
+             {"Sync", NULL},
+-#ifndef HAVE_OPENGLES2
++#if !defined(HAVE_OPENGLES2) && !defined(EMSCRIPTEN)
+             {"Async", "DoubleBuffer"},
+             {"TripleBuffer", "TripleBuffer"},
+-#endif // HAVE_OPENGLES2
++#endif
+             { NULL, NULL },
+         },
+-#ifndef HAVE_OPENGLES2
++#if !defined(HAVE_OPENGLES2) && !defined(EMSCRIPTEN)
+         "Async"
+ #else
+         "Sync"
+-#endif // HAVE_OPENGLES2
++#endif
+     },
+     {
+         CORE_NAME "-EnableCopyColorFromRDRAM",
