@@ -1,6 +1,6 @@
 {
   "name": "retroassembly-custom-cores",
-  "version": "1.22.2-20260719002559",
+  "version": "1.22.2-20260719122144",
   "description": "Custom cores for RetroAssembly",
   "keywords": [
     "emscripten",
