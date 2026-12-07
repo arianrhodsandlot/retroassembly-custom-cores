@@ -1,0 +1,72 @@
+--- a/cheevos/cheevos.c
++++ b/cheevos/cheevos.c
+@@ -59,6 +59,23 @@
+ #include "cheevos_client.h"
+ #include "cheevos_menu.h"
+ #include "cheevos_locals.h"
++#include <emscripten.h>
++
++/* Dispatch on this emulator's canvas. If no UI handles the event, keep the
++ * original RetroArch notification. No credentials or ROM data leave WASM. */
++EM_JS(int, ra_notify, (const char* kind, unsigned id, const char* title,
++      const char* image, const char* text, double percent, unsigned completed,
++      unsigned total), {
++   var canvas = Module['canvas'];
++   if (!canvas || !canvas.dispatchEvent) return 0;
++   return !canvas.dispatchEvent(new CustomEvent('retroassembly:achievement', {
++      cancelable: true, detail: {
++         'kind': UTF8ToString(kind), 'id': id, 'title': UTF8ToString(title),
++         'image': image ? UTF8ToString(image) : '', 'text': text ? UTF8ToString(text) : '',
++         'percent': percent, 'completed': completed, 'total': total
++      }
++   }));
++});
+ 
+ #include "../network/netplay/netplay.h"
+ 
+@@ -388,7 +405,10 @@
+       return;
+ 
+    /* Show the on screen message. */
+-   if (settings->bools.cheevos_visibility_unlock)
++   /* rcheevos reserves IDs >= 101000001 for warnings, never submitted awards. */
++   if (!ra_notify(cheevo->id >= 101000001U ? "warning" : "unlock",
++            cheevo->id, cheevo->title, cheevo->badge_url,
++            cheevo->description, 100, 0, 0) && settings->bools.cheevos_visibility_unlock)
+    {
+ #if defined(HAVE_GFX_WIDGETS)
+       if (gfx_widgets_ready())
+@@ -593,6 +611,9 @@
+    const rc_client_achievement_t* cheevo)
+ {
+    settings_t* settings = config_get_ptr();
++   if (cheevo && ra_notify("progress", cheevo->id, cheevo->title, cheevo->badge_url,
++            cheevo->measured_progress, cheevo->measured_percent, 0, 0))
++      return;
+    if (     cheevo
+          && gfx_widgets_ready()
+          && settings->bools.cheevos_visibility_progress_tracker)
+@@ -1419,9 +1440,11 @@
+    msg[sizeof(msg) - 1] = 0;
+    CHEEVOS_LOG(RCHEEVOS_TAG "%s\n", msg);
+ 
+-   if (   cheevos_visibility_summary == RCHEEVOS_SUMMARY_ALLGAMES
++   if (!ra_notify("game", game->id, game->title, game->badge_url, NULL, 0,
++            summary.num_unlocked_achievements, summary.num_core_achievements)
++      && (cheevos_visibility_summary == RCHEEVOS_SUMMARY_ALLGAMES
+       || (cheevos_visibility_summary == RCHEEVOS_SUMMARY_HASCHEEVOS
+-      && (summary.num_core_achievements || summary.num_unofficial_achievements)))
++      && (summary.num_core_achievements || summary.num_unofficial_achievements))))
+    {
+ #if defined (HAVE_GFX_WIDGETS)
+       if (gfx_widgets_ready())
+--- a/configuration.h
++++ b/configuration.h
+@@ -1115,5 +1115,5 @@
+ #endif
+       char input_keyboard_layout[64];
+-      char cheevos_custom_host[64];
++      char cheevos_custom_host[512]; /* absolute origin plus the same-origin relay path */
+ 
+ #ifdef HAVE_LAKKA
+

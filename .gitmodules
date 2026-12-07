@@ -16,3 +16,15 @@
 [submodule "modules/cores/mupen64plus_next"]
 	path = modules/cores/mupen64plus_next
 	url = https://github.com/libretro/mupen64plus-libretro-nx.git
+[submodule "modules/cores/fceumm"]
+	path = modules/cores/fceumm
+	url = https://github.com/libretro/libretro-fceumm.git
+[submodule "modules/cores/mgba"]
+	path = modules/cores/mgba
+	url = https://github.com/libretro/mgba.git
+[submodule "modules/cores/genesis_plus_gx"]
+	path = modules/cores/genesis_plus_gx
+	url = https://github.com/libretro/genesis-plus-gx.git
+[submodule "modules/cores/snes9x"]
+	path = modules/cores/snes9x
+	url = https://github.com/libretro/snes9x.git
