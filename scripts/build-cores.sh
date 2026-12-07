@@ -38,6 +38,7 @@ function activate_emscripten() {
 function core_patches() {
   case "$1" in
     mupen64plus_next) echo "mupen64plus retroarch" ;;
+    fceumm|mgba|genesis_plus_gx|snes9x) echo "achievement-events" ;;
   esac
 }
 
@@ -45,7 +46,7 @@ function core_patches() {
 function patch_target() {
   case "$1" in
     mupen64plus) echo "$cores_dir/mupen64plus_next" ;;
-    retroarch)   echo "$retroarch_dir" ;;
+    retroarch|achievement-events) echo "$retroarch_dir" ;;
   esac
 }
 
@@ -125,7 +126,11 @@ function dist_core()  {
   if [ "$core" = "mupen64plus_next" ]; then
     async_flags="ASYNC=1 EXIT_RUNTIME=1 ASYNCIFY_STACK_SIZE=131072 STACK_SIZE=8388608 INITIAL_HEAP=268435456 HAVE_OPENGLES3=1"
   fi
-  emmake make -f Makefile.emscripten LIBRETRO="$core" $async_flags -j all
+  local feature_flags=()
+  case "$core" in
+    fceumm|mgba|genesis_plus_gx|snes9x) feature_flags+=(HAVE_CHEEVOS=1) ;;
+  esac
+  emmake make -f Makefile.emscripten LIBRETRO="$core" $async_flags "${feature_flags[@]}" -j all
   # move compiled js/wasm files to our dist directory
   mv "$retroarch_dir"/*.{js,wasm} "$cores_dist_dir"
   echo "Compile bitcode files finished!"
@@ -135,6 +140,23 @@ if [ $# -eq 0 ]; then
   echo "Usage: $0 <core...>"
   exit 1
 fi
+
+# Achievement builds patch and clean RetroArch. Never do that in the developer's checkout.
+for core in "$@"; do
+  if [ "$(core_patches "$core")" = achievement-events ]; then
+    retroarch_checkout=$retroarch_dir
+    scratch=$(mktemp -d)
+    retroarch_dir=$scratch/retroarch
+    cleanup_worktree() {
+      cd "$wd"
+      git -C "$retroarch_checkout" worktree remove --force "$retroarch_dir" || true
+      rmdir "$scratch" || true
+    }
+    trap cleanup_worktree EXIT
+    git -C "$retroarch_checkout" worktree add --quiet --detach "$retroarch_dir" HEAD
+    break
+  fi
+done
 
 clean_up_retroarch_dir
 activate_emscripten '3.1.74'
